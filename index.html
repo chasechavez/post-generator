@@ -160,6 +160,7 @@
   .fmt-btn{width:36px;height:30px;border:1px solid #ccc;border-radius:4px;background:#fff;color:var(--near-black);font-family:Georgia, serif;font-size:15px;cursor:pointer;padding:0;}
   .fmt-btn.bold{font-weight:700;}
   .fmt-btn.italic{font-style:italic;}
+  .fmt-btn.underline{text-decoration:underline;}
   .seg-row{display:flex;gap:6px;}
   .seg-btn{flex:1;padding:8px 0;border:1px solid #ccc;border-radius:4px;background:#fff;color:var(--warm-slate);font-family:'Barlow Condensed', Arial, sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
   .seg-btn.active{background:var(--athletic-blue);border-color:var(--athletic-blue);color:#fff;}
@@ -216,10 +217,12 @@
   /* ===== UNIFIED SLIDE SHELL ===== */
   .s-shell{padding:0;position:relative;background:var(--dyn-bg, var(--near-black));}
   .s-shell .node-mark-bg{position:absolute;bottom:-30px;right:-30px;width:280px;height:280px;opacity:0.14;pointer-events:none;}
-  .node-mark-center{width:78px;height:78px;flex-shrink:0;margin:0 auto 22px;display:block;}
+  .node-mark-center{width:78px;height:78px;flex-shrink:0;display:block;}
   .shell-top-row{display:flex;margin-bottom:18px;}
   .shell-top-row.left{justify-content:flex-start;}
   .shell-top-row.right{justify-content:flex-end;}
+  .shell-top-row.center{justify-content:center;margin-bottom:22px;}
+  .shell-content.v-middle .shell-top-row.left,.shell-content.v-middle .shell-top-row.right{position:absolute;top:52px;left:46px;right:46px;margin:0;}
 
   .shell-content{position:relative;z-index:1;flex:1;padding:52px 46px;display:flex;flex-direction:column;width:100%;min-height:0;}
   .shell-content.align-center{text-align:center;}
@@ -227,8 +230,6 @@
   .shell-content.v-middle{justify-content:center;}
   .shell-content.v-middle .split-cols{flex:0 0 auto;}
   .shell-content.v-middle .context{margin-top:20px;}
-  .shell-content.align-center .bullet-list li{width:fit-content;margin-left:auto;margin-right:auto;}
-  .shell-content.align-right .bullet-list li{width:fit-content;margin-left:auto;}
   .shell-content strong{font-weight:700;}
   .shell-content .headline strong,.shell-content .metric strong,.shell-content .split-col-h strong{font-weight:900;}
   .shell-content.headline-only .headline{font-size:calc(52px * var(--headline-scale));margin:0;}
@@ -259,16 +260,25 @@
 
   /* --- bullet / symbol styles --- */
   .bullet-list{list-style:none;padding:0;margin:0;flex:1;}
-  .bullet-list li{position:relative;padding-left:28px;margin-bottom:14px;font-size:calc(15.5px * var(--body-scale));line-height:1.4;color:var(--dyn-text, #fff);white-space:pre-wrap;}
-  .bullet-list.bullet-dot li:before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--performance-teal);}
+  .bullet-list li{position:relative;margin-bottom:14px;font-size:calc(15.5px * var(--body-scale));line-height:1.4;color:var(--dyn-text, #fff);white-space:pre-wrap;}
+  .bullet-list.bullet-dot li{padding-left:1.05em;}
+  .bullet-list.bullet-dot li:before{content:"";position:absolute;left:0;top:.48em;width:.45em;height:.45em;border-radius:50%;background:var(--performance-teal);}
+  .bullet-list.bullet-dash li{padding-left:1.35em;}
   .bullet-list.bullet-dash li:before{content:"—";position:absolute;left:0;color:var(--performance-teal);}
   .bullet-list.bullet-number{counter-reset:bl;}
-  .bullet-list.bullet-number li{counter-increment:bl;}
+  .bullet-list.bullet-number li{counter-increment:bl;padding-left:.95em;}
   .bullet-list.bullet-number li:before{content:counter(bl);position:absolute;left:0;font-family:'Barlow Condensed';font-weight:800;color:var(--performance-teal);}
-  .bullet-list.bullet-check li:before{content:"";position:absolute;left:0;top:1px;width:16px;height:16px;border:2.5px solid var(--performance-teal);border-radius:3px;}
+  .bullet-list.bullet-check li{padding-left:1.4em;}
+  .bullet-list.bullet-check li:before{content:"";position:absolute;left:0;top:.22em;width:.95em;height:.95em;border:.15em solid var(--performance-teal);border-radius:3px;}
+  .bullet-list.bullet-arrow li{padding-left:1.35em;}
   .bullet-list.bullet-arrow li:before{content:"→";position:absolute;left:0;color:var(--performance-teal);font-weight:700;}
-  .bullet-list.bullet-node li{padding-left:24px;}
-  .bullet-list.bullet-node li .mini-node{position:absolute;left:0;top:6px;width:9px;height:9px;border-radius:50%;background:var(--performance-teal);}
+  .bullet-list.bullet-node li{padding-left:1.15em;}
+  .bullet-list.bullet-node li .mini-node{position:absolute;left:0;top:.42em;width:.55em;height:.55em;border-radius:50%;background:var(--performance-teal);}
+
+  /* centered / right: the bullet flows inline so it stays against its text */
+  .shell-content.align-center .bullet-list li,.shell-content.align-right .bullet-list li{padding-left:0;}
+  .shell-content.align-center .bullet-list li:before,.shell-content.align-right .bullet-list li:before,
+  .shell-content.align-center .bullet-list li .mini-node,.shell-content.align-right .bullet-list li .mini-node{position:static;display:inline-block;margin-right:.45em;vertical-align:middle;}
 
 </style>
 </head>
@@ -307,12 +317,14 @@
     <input type="range" id="headlineScale" min="0.5" max="1.8" step="0.05" value="1">
     <label>Body Size <span id="bodyScaleLabel">100%</span></label>
     <input type="range" id="bodyScale" min="0.5" max="1.8" step="0.05" value="1">
+    <label>Logo Size <span id="logoScaleLabel">100%</span></label>
+    <input type="range" id="logoScale" min="0.5" max="2.5" step="0.05" value="1">
 
     <div id="formFields"></div>
 
     <button class="download-btn" onclick="downloadSlide()">Download PNG</button>
     <button class="reset-pos-btn" onclick="resetBlockPositions()">Reset Text Positions</button>
-    <div class="reset-note">Highlight words and tap B or I to format them (nothing highlighted formats the whole field). Drag any text block on the preview to move it. Tap the mic next to any field to dictate instead of typing. Background, logo, and placement combine freely — mix and match for as many looks as you need. Refresh the page to start fully clean.</div>
+    <div class="reset-note">Highlight words and tap B, I or U to format them (nothing highlighted formats the whole field). Drag any text block on the preview to move it. Tap the mic next to any field to dictate instead of typing. Background, logo, and placement combine freely — mix and match for as many looks as you need. Refresh the page to start fully clean.</div>
   </div>
 
   <!-- ================= RIGHT PANEL / PREVIEW ================= -->
@@ -465,8 +477,14 @@ function texturePatternSvg(type, bgKey){
   return `<svg class="texture-pattern" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`;
 }
 
+const MARK_SIZE = {'node-mark-bg':280, 'node-mark-center':78, 'node-mark-sm':24};
+
 function nodeMarkSvg(armHub, terminal, extraClass){
-  return `<svg class="${extraClass || 'node-mark-bg'}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+  const cls = extraClass || 'node-mark-bg';
+  const k = parseFloat(document.getElementById('logoScale').value);
+  let size = `width:${MARK_SIZE[cls]*k}px;height:${MARK_SIZE[cls]*k}px;`;
+  if(cls === 'node-mark-bg') size += `right:${-30*k}px;bottom:${-30*k}px;`;
+  return `<svg class="${cls}" style="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
   <line x1="50" y1="50" x2="50" y2="12" stroke="${armHub}" stroke-width="4"/>
   <line x1="50" y1="50" x2="82" y2="68" stroke="${armHub}" stroke-width="4"/>
   <line x1="50" y1="50" x2="18" y2="68" stroke="${armHub}" stroke-width="4"/>
@@ -500,7 +518,7 @@ function buildSlideShell(bgKey, logoKey, placement, textureKey, contentHtml, lay
   let cornerMark = '', inlineMark = '';
   if(showLogo){
     if(placement === 'corner') cornerMark = nodeMarkSvg(armVar, termVar, 'node-mark-bg');
-    else if(placement === 'centered') inlineMark = nodeMarkSvg(armVar, termVar, 'node-mark-center');
+    else if(placement === 'centered') inlineMark = `<div class="shell-top-row center">${nodeMarkSvg(armVar, termVar, 'node-mark-center')}</div>`;
     else if(placement === 'top-left') inlineMark = `<div class="shell-top-row left">${nodeMarkSvg(armVar, termVar, 'node-mark-sm')}</div>`;
     else if(placement === 'top-right') inlineMark = `<div class="shell-top-row right">${nodeMarkSvg(armVar, termVar, 'node-mark-sm')}</div>`;
   }
@@ -511,15 +529,16 @@ function buildSlideShell(bgKey, logoKey, placement, textureKey, contentHtml, lay
   </div>`;
 }
 
-// Escapes user text, then turns **bold** and _italic_ markers into tags.
+// Escapes user text, then turns **bold**, _italic_ and ~~underline~~ markers into tags.
 // Underscores inside a word (e.g. a social handle) are left alone.
 function fmt(s){
   return esc(s)
     .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, '<u>$1</u>')
     .replace(/(^|[^A-Za-z0-9_])_(?=[^\s_])([\s\S]*?[^\s_])_(?![A-Za-z0-9_])/g, '$1<em>$2</em>');
 }
 
-// B / I buttons: toggle the markers around the highlighted words, or the whole field.
+// B / I / U buttons: toggle the markers around the highlighted words, or the whole field.
 function toggleFormat(field, kind){
   const v = field.value;
   let s = field.selectionStart, e = field.selectionEnd;
@@ -530,18 +549,18 @@ function toggleFormat(field, kind){
   // take in any markers already hugging the selection
   for(let grown = true; grown;){
     grown = false;
-    for(const m of ['**','_']){
+    for(const m of ['**','_','~~']){
       if(s >= m.length && v.slice(s - m.length, s) === m && v.slice(e, e + m.length) === m){
         s -= m.length; e += m.length; grown = true;
       }
     }
   }
   let inner = v.slice(s, e);
-  const has = {bold:false, italic:false};
-  const inside = {bold:/\*\*/g, italic:/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g};
+  const has = {bold:false, italic:false, underline:false};
+  const inside = {bold:/\*\*/g, italic:/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g, underline:/~~/g};
   for(let peeled = true; peeled;){
     peeled = false;
-    for(const [name, m] of [['bold','**'], ['italic','_']]){
+    for(const [name, m] of [['bold','**'], ['italic','_'], ['underline','~~']]){
       if(inner.length > 2*m.length && inner.startsWith(m) && inner.endsWith(m)){
         const core = inner.slice(m.length, -m.length);
         if(core.search(inside[name]) === -1){ inner = core; has[name] = true; peeled = true; }
@@ -550,8 +569,8 @@ function toggleFormat(field, kind){
   }
   has[kind] = !has[kind];
   inner = inner.replace(inside[kind], '');
-  const open = (has.bold ? '**' : '') + (has.italic ? '_' : '');
-  const close = (has.italic ? '_' : '') + (has.bold ? '**' : '');
+  const open = (has.bold ? '**' : '') + (has.italic ? '_' : '') + (has.underline ? '~~' : '');
+  const close = (has.underline ? '~~' : '') + (has.italic ? '_' : '') + (has.bold ? '**' : '');
   field.value = v.slice(0, s) + open + inner + close + v.slice(e);
   field.focus();
   field.setSelectionRange(s + open.length, s + open.length + inner.length);
@@ -561,12 +580,12 @@ function toggleFormat(field, kind){
 function makeFormatButtons(field){
   const wrap = document.createElement('div');
   wrap.className = 'fmt-btns';
-  [['bold','B'], ['italic','I']].forEach(([kind, text])=>{
+  [['bold','B'], ['italic','I'], ['underline','U']].forEach(([kind, text])=>{
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'fmt-btn ' + kind;
     btn.textContent = text;
-    btn.title = kind === 'bold' ? 'Bold' : 'Italic';
+    btn.title = kind[0].toUpperCase() + kind.slice(1);
     btn.onpointerdown = e => e.preventDefault(); // keep the highlight in the field
     btn.onclick = () => toggleFormat(field, kind);
     wrap.appendChild(btn);
@@ -652,21 +671,6 @@ const speechSupported = !!(window.SpeechRecognition || window.webkitSpeechRecogn
 function buildForm(){
   stopRecognition();
   blockPositions = {};
-  const headlineScaleInput = document.getElementById('headlineScale');
-  const bodyScaleInput = document.getElementById('bodyScale');
-  if(headlineScaleInput){
-    headlineScaleInput.value = 1;
-    document.getElementById('headlineScaleLabel').textContent = '100%';
-  }
-  if(bodyScaleInput){
-    bodyScaleInput.value = 1;
-    document.getElementById('bodyScaleLabel').textContent = '100%';
-  }
-  const preview = document.getElementById('slidePreview');
-  if(preview){
-    preview.style.setProperty('--headline-scale', 1);
-    preview.style.setProperty('--body-scale', 1);
-  }
   const type = document.getElementById('layoutSelect').value;
   const container = document.getElementById('formFields');
   container.innerHTML = '';
@@ -1014,6 +1018,9 @@ function renderSlide(){
   }
 
   el.style.cssText = '';
+  // the sliders are the source of truth for size, so every rebuild reapplies them
+  el.style.setProperty('--headline-scale', document.getElementById('headlineScale').value);
+  el.style.setProperty('--body-scale', document.getElementById('bodyScale').value);
   el.innerHTML = html;
   applyBlockPositions();
   enableBlockDragging();
@@ -1161,6 +1168,11 @@ document.getElementById('bodyScale').addEventListener('input', function(){
   const v = parseFloat(this.value);
   document.getElementById('slidePreview').style.setProperty('--body-scale', v);
   document.getElementById('bodyScaleLabel').textContent = Math.round(v*100) + '%';
+});
+
+document.getElementById('logoScale').addEventListener('input', function(){
+  document.getElementById('logoScaleLabel').textContent = Math.round(this.value*100) + '%';
+  scheduleRender();
 });
 
 buildForm();
