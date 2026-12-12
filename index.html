@@ -12,7 +12,7 @@
 <title>Chase Chavez — Post Slide Generator</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@400;500;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,700&family=Barlow+Condensed:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,700;1,800;1,900&display=swap');
 
   :root{
     --athletic-blue:#005F87;
@@ -154,6 +154,17 @@
   .download-btn:hover{background:#004a6b;}
   .download-btn.done{background:var(--performance-teal);}
 
+  .label-row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-bottom:6px;}
+  .label-row label{margin-bottom:0;}
+  .fmt-btns{display:flex;gap:6px;margin-top:10px;}
+  .fmt-btn{width:36px;height:30px;border:1px solid #ccc;border-radius:4px;background:#fff;color:var(--near-black);font-family:Georgia, serif;font-size:15px;cursor:pointer;padding:0;}
+  .fmt-btn.bold{font-weight:700;}
+  .fmt-btn.italic{font-style:italic;}
+  .seg-row{display:flex;gap:6px;}
+  .seg-btn{flex:1;padding:8px 0;border:1px solid #ccc;border-radius:4px;background:#fff;color:var(--warm-slate);font-family:'Barlow Condensed', Arial, sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}
+  .seg-btn.active{background:var(--athletic-blue);border-color:var(--athletic-blue);color:#fff;}
+  .swatch-btn.dim{opacity:0.25;cursor:not-allowed;}
+
   .reset-pos-btn{
     display:block;
     width:100%;
@@ -211,7 +222,16 @@
   .shell-top-row.right{justify-content:flex-end;}
 
   .shell-content{position:relative;z-index:1;flex:1;padding:52px 46px;display:flex;flex-direction:column;width:100%;min-height:0;}
-  .shell-content.center-text{justify-content:center;align-items:center;text-align:center;}
+  .shell-content.align-center{text-align:center;}
+  .shell-content.align-right{text-align:right;}
+  .shell-content.v-middle{justify-content:center;}
+  .shell-content.v-middle .split-cols{flex:0 0 auto;}
+  .shell-content.v-middle .context{margin-top:20px;}
+  .shell-content.align-center .bullet-list li{width:fit-content;margin-left:auto;margin-right:auto;}
+  .shell-content.align-right .bullet-list li{width:fit-content;margin-left:auto;}
+  .shell-content strong{font-weight:700;}
+  .shell-content .headline strong,.shell-content .metric strong,.shell-content .split-col-h strong{font-weight:900;}
+  .shell-content.headline-only .headline{font-size:calc(52px * var(--headline-scale));margin:0;}
 
   [data-block]{cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:3px;transition:box-shadow 0.1s;}
   [data-block]:hover{box-shadow:0 0 0 1.5px rgba(0,184,184,0.55);}
@@ -275,6 +295,7 @@
     <label>Content Shape</label>
     <select id="layoutSelect">
       <option value="freetext" selected>Free Text (one open block)</option>
+      <option value="headline">Headline Only</option>
       <option value="body">Headline + Body</option>
       <option value="list">Headline + List</option>
       <option value="quote">Quote</option>
@@ -291,7 +312,7 @@
 
     <button class="download-btn" onclick="downloadSlide()">Download PNG</button>
     <button class="reset-pos-btn" onclick="resetBlockPositions()">Reset Text Positions</button>
-    <div class="reset-note">Drag any text block on the preview to move it. Tap the mic next to any field to dictate instead of typing. Background, logo, and placement combine freely — mix and match for as many looks as you need. Refresh the page to start fully clean.</div>
+    <div class="reset-note">Highlight words and tap B or I to format them (nothing highlighted formats the whole field). Drag any text block on the preview to move it. Tap the mic next to any field to dictate instead of typing. Background, logo, and placement combine freely — mix and match for as many looks as you need. Refresh the page to start fully clean.</div>
   </div>
 
   <!-- ================= RIGHT PANEL / PREVIEW ================= -->
@@ -340,6 +361,15 @@ const TEXTURE_OPTIONS = [
   {value:'vectorslope',label:'Vector Slope'},
   {value:'pitchlines',label:'Pitch Lines'}
 ];
+const ALIGN_OPTIONS = [
+  {value:'left',label:'Left'},
+  {value:'center',label:'Center'},
+  {value:'right',label:'Right'}
+];
+const VALIGN_OPTIONS = [
+  {value:'top',label:'Top'},
+  {value:'middle',label:'Middle'}
+];
 const BULLET_OPTIONS = [
   {value:'dot',label:'Dot'},
   {value:'dash',label:'Dash'},
@@ -358,7 +388,36 @@ const BG_TEXT_PAIR = {
   bone:  {text:'#0A0A0A', soft:'rgba(10,10,10,0.65)'},
   white: {text:'#0A0A0A', soft:'rgba(10,10,10,0.65)'}
 };
-const LOGO_ARM_CSS = {white:'#fff', blue:'#005F87', bone:'#F1EDE6'};
+const LOGO_ARM_CSS = {white:'#FFFFFF', blue:'#005F87', bone:'#F1EDE6'};
+// Texture color per background, so the pattern never matches what it sits on.
+const PATTERN_COLOR = {
+  black: {color:'#00B8B8', opacity:0.45},
+  blue:  {color:'#00B8B8', opacity:0.7},
+  slate: {color:'#00B8B8', opacity:0.7},
+  teal:  {color:'#005F87', opacity:0.75},
+  bone:  {color:'#005F87', opacity:0.45},
+  white: {color:'#005F87', opacity:0.45}
+};
+
+function luminance(hex){
+  const [r,g,b] = [1,3,5].map(i => {
+    const c = parseInt(hex.slice(i, i+2), 16) / 255;
+    return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+  });
+  return 0.2126*r + 0.7152*g + 0.0722*b;
+}
+function contrast(a, b){
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x,y) => y - x);
+  return (hi+0.05) / (lo+0.05);
+}
+const MIN_LOGO_CONTRAST = 2.6;
+
+// The chosen logo color, unless it would disappear into the background.
+function readableLogoKey(logoKey, bgKey){
+  const bg = BG_COLOR_CSS[bgKey] || BG_COLOR_CSS.black;
+  if(contrast(LOGO_ARM_CSS[logoKey] || '#FFFFFF', bg) >= MIN_LOGO_CONTRAST) return logoKey;
+  return contrast(LOGO_ARM_CSS.white, bg) >= contrast(LOGO_ARM_CSS.blue, bg) ? 'white' : 'blue';
+}
 const TEXT_COLOR_PAIR = {
   white: {text:'#fff', soft:'rgba(255,255,255,0.7)'},
   black: {text:'#0A0A0A', soft:'rgba(10,10,10,0.65)'},
@@ -367,22 +426,16 @@ const TEXT_COLOR_PAIR = {
   slate: {text:'#565A5C', soft:'rgba(86,90,92,0.75)'}
 };
 
-// Builds the inline --dyn-bg/--dyn-text/--logo-* custom properties for a slide wrapper.
-// Terminal nodes always invert to Athletic Blue on a teal background per the brand book.
+// Builds the inline --dyn-bg/--dyn-text custom properties for a slide wrapper.
 // headlineKey/bodyKey each override the auto-contrast color computed from bgKey when set
 // to anything other than 'auto' — so headline and body can carry independent colors.
-function dynVarsStyle(bgKey, logoKey, headlineKey, bodyKey){
+function dynVarsStyle(bgKey, headlineKey, bodyKey){
   let css = '';
   if(bgKey){
     const autoPair = BG_TEXT_PAIR[bgKey] || BG_TEXT_PAIR.black;
     const headlineColor = (headlineKey && headlineKey !== 'auto' && TEXT_COLOR_PAIR[headlineKey]) ? TEXT_COLOR_PAIR[headlineKey].text : autoPair.text;
     const bodyColor = (bodyKey && bodyKey !== 'auto' && TEXT_COLOR_PAIR[bodyKey]) ? TEXT_COLOR_PAIR[bodyKey].soft : autoPair.soft;
     css += `--dyn-bg:${BG_COLOR_CSS[bgKey] || BG_COLOR_CSS.black};--dyn-text:${headlineColor};--dyn-text-soft:${bodyColor};`;
-  }
-  if(logoKey){
-    const arm = LOGO_ARM_CSS[logoKey] || '#fff';
-    const terminal = bgKey === 'teal' ? '#005F87' : '#00B8B8';
-    css += `--logo-arm:${arm};--logo-terminal:${terminal};`;
   }
   return css;
 }
@@ -392,20 +445,21 @@ function dynVarsStyle(bgKey, logoKey, headlineKey, bodyKey){
 // not reliably rasterize CSS radial/repeating-linear gradients, so the band
 // exported to PNG could come out as a flat strip with no dots/lines — an SVG
 // <pattern> is a real element html2canvas paints like any other shape.
-function texturePatternSvg(type){
+function texturePatternSvg(type, bgKey){
+  const {color, opacity} = PATTERN_COLOR[bgKey] || PATTERN_COLOR.black;
   const id = 'tp-' + type + '-' + Math.random().toString(36).slice(2, 8);
   let defs;
   if(type === 'vectorslope'){
     defs = `<pattern id="${id}" width="24" height="24" patternUnits="userSpaceOnUse" patternTransform="rotate(135)">
-      <line x1="0" y1="0" x2="0" y2="24" stroke="rgba(0,184,184,0.28)" stroke-width="1.5"/>
+      <line x1="0" y1="0" x2="0" y2="24" stroke="${color}" stroke-opacity="${opacity}" stroke-width="1.5"/>
     </pattern>`;
   } else if(type === 'pitchlines'){
     defs = `<pattern id="${id}" width="9" height="9" patternUnits="userSpaceOnUse">
-      <rect x="0" y="0" width="9" height="1" fill="rgba(0,184,184,0.22)"/>
+      <rect x="0" y="0" width="9" height="1" fill="${color}" fill-opacity="${opacity}"/>
     </pattern>`;
   } else {
     defs = `<pattern id="${id}" width="20" height="20" patternUnits="userSpaceOnUse">
-      <circle cx="10" cy="10" r="1.5" fill="rgba(0,184,184,0.4)"/>
+      <circle cx="10" cy="10" r="1.5" fill="${color}" fill-opacity="${opacity}"/>
     </pattern>`;
   }
   return `<svg class="texture-pattern" xmlns="http://www.w3.org/2000/svg"><defs>${defs}</defs><rect width="100%" height="100%" fill="url(#${id})"/></svg>`;
@@ -425,18 +479,18 @@ function nodeMarkSvg(armHub, terminal, extraClass){
 
 // Builds the full slide wrapper for any content shape: background, logo (in whichever
 // placement was chosen, including textured bands), and the shape-specific inner HTML.
-function buildSlideShell(bgKey, logoKey, placement, textureKey, contentHtml, align, headlineKey, bodyKey){
-  const styleVars = dynVarsStyle(bgKey, logoKey, headlineKey, bodyKey);
+function buildSlideShell(bgKey, logoKey, placement, textureKey, contentHtml, layoutClass, headlineKey, bodyKey){
+  const styleVars = dynVarsStyle(bgKey, headlineKey, bodyKey);
   const showLogo = !!logoKey && placement && placement !== 'none';
   // Concrete colors, not var(): html2canvas serializes each SVG to a standalone image where
   // CSS custom properties don't resolve, which made the mark vanish in downloaded PNGs.
-  const armVar = LOGO_ARM_CSS[logoKey] || '#fff';
+  const armVar = LOGO_ARM_CSS[readableLogoKey(logoKey, bgKey)] || '#FFFFFF';
   const termVar = bgKey === 'teal' ? '#005F87' : '#00B8B8';
-  const contentClass = 'shell-content' + (align === 'center' ? ' center-text' : '');
+  const contentClass = 'shell-content ' + layoutClass;
 
   if(showLogo && (placement === 'texture-top' || placement === 'texture-bottom')){
     const mark = nodeMarkSvg(armVar, termVar, 'node-mark-sm');
-    const pattern = texturePatternSvg(textureKey || 'nodegrid');
+    const pattern = texturePatternSvg(textureKey || 'nodegrid', bgKey);
     const band = `<div class="texture-band">${pattern}<span class="texture-band-mark">${mark}</span></div>`;
     const body = `<div class="${contentClass}">${contentHtml}</div>`;
     const inner = placement === 'texture-top' ? band + body : body + band;
@@ -457,11 +511,74 @@ function buildSlideShell(bgKey, logoKey, placement, textureKey, contentHtml, ali
   </div>`;
 }
 
+// Escapes user text, then turns **bold** and _italic_ markers into tags.
+// Underscores inside a word (e.g. a social handle) are left alone.
+function fmt(s){
+  return esc(s)
+    .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^A-Za-z0-9_])_(?=[^\s_])([\s\S]*?[^\s_])_(?![A-Za-z0-9_])/g, '$1<em>$2</em>');
+}
+
+// B / I buttons: toggle the markers around the highlighted words, or the whole field.
+function toggleFormat(field, kind){
+  const v = field.value;
+  let s = field.selectionStart, e = field.selectionEnd;
+  if(s === e){ s = 0; e = v.length; }
+  while(s < e && /\s/.test(v[s])) s++;
+  while(e > s && /\s/.test(v[e-1])) e--;
+  if(s === e) return;
+  // take in any markers already hugging the selection
+  for(let grown = true; grown;){
+    grown = false;
+    for(const m of ['**','_']){
+      if(s >= m.length && v.slice(s - m.length, s) === m && v.slice(e, e + m.length) === m){
+        s -= m.length; e += m.length; grown = true;
+      }
+    }
+  }
+  let inner = v.slice(s, e);
+  const has = {bold:false, italic:false};
+  const inside = {bold:/\*\*/g, italic:/(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])/g};
+  for(let peeled = true; peeled;){
+    peeled = false;
+    for(const [name, m] of [['bold','**'], ['italic','_']]){
+      if(inner.length > 2*m.length && inner.startsWith(m) && inner.endsWith(m)){
+        const core = inner.slice(m.length, -m.length);
+        if(core.search(inside[name]) === -1){ inner = core; has[name] = true; peeled = true; }
+      }
+    }
+  }
+  has[kind] = !has[kind];
+  inner = inner.replace(inside[kind], '');
+  const open = (has.bold ? '**' : '') + (has.italic ? '_' : '');
+  const close = (has.italic ? '_' : '') + (has.bold ? '**' : '');
+  field.value = v.slice(0, s) + open + inner + close + v.slice(e);
+  field.focus();
+  field.setSelectionRange(s + open.length, s + open.length + inner.length);
+  scheduleRender();
+}
+
+function makeFormatButtons(field){
+  const wrap = document.createElement('div');
+  wrap.className = 'fmt-btns';
+  [['bold','B'], ['italic','I']].forEach(([kind, text])=>{
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fmt-btn ' + kind;
+    btn.textContent = text;
+    btn.title = kind === 'bold' ? 'Bold' : 'Italic';
+    btn.onpointerdown = e => e.preventDefault(); // keep the highlight in the field
+    btn.onclick = () => toggleFormat(field, kind);
+    wrap.appendChild(btn);
+  });
+  return wrap;
+}
+
 // Renders a bullet/numbered list with the chosen symbol style.
 function buildBulletList(items, style){
   const rows = items.filter(t => t).map(t => {
-    if(style === 'node') return `<li><span class="mini-node"></span>${esc(t)}</li>`;
-    return `<li>${esc(t)}</li>`;
+    if(style === 'node') return `<li><span class="mini-node"></span>${fmt(t)}</li>`;
+    return `<li>${fmt(t)}</li>`;
   }).join('');
   return `<ul class="bullet-list bullet-${style || 'dot'}">${rows}</ul>`;
 }
@@ -469,6 +586,8 @@ function buildBulletList(items, style){
 // Fields every content shape shares: background, logo color/placement, texture style.
 function styleFields(bgDefault){
   return [
+    ['align','Text Align','segmented','',ALIGN_OPTIONS],
+    ['valign','Vertical Position','segmented','',VALIGN_OPTIONS],
     ['bg','Background','swatch',bgDefault,BG_SWATCHES],
     ['headlineColor','Headline Color','swatch','auto',TEXT_SWATCHES],
     ['bodyColor','Body Color','swatch','auto',TEXT_SWATCHES],
@@ -482,6 +601,10 @@ const schemas = {
   freetext: [
     ...styleFields('black'),
     ['text','Your text','textarea','']
+  ],
+  headline: [
+    ...styleFields('black').filter(f => f[0] !== 'bodyColor'),
+    ['headline','Headline','textarea','']
   ],
   body: [
     ...styleFields('white'),
@@ -547,14 +670,14 @@ function buildForm(){
   const type = document.getElementById('layoutSelect').value;
   const container = document.getElementById('formFields');
   container.innerHTML = '';
-  const styleFieldIds = ['bg','headlineColor','bodyColor','logo','placement','texture'];
+  const styleFieldIds = ['align','valign','bg','headlineColor','bodyColor','logo','placement','texture'];
   let controlsWrap = null;
 
   schemas[type].forEach(([id,label,fieldType,defVal,options])=>{
     const wrap = document.createElement('div');
     wrap.className='field-group';
 
-    // Group the four style controls together under one visual heading.
+    // Group the style controls together under one visual heading.
     if(styleFieldIds.includes(id)){
       if(!controlsWrap){
         controlsWrap = document.createElement('div');
@@ -570,9 +693,27 @@ function buildForm(){
 
     const lab = document.createElement('label');
     lab.textContent = label;
-    wrap.appendChild(lab);
+    const labelRow = document.createElement('div');
+    labelRow.className = 'label-row';
+    labelRow.appendChild(lab);
+    wrap.appendChild(labelRow);
 
-    if(fieldType==='swatch'){
+    if(fieldType==='segmented'){
+      const row = document.createElement('div');
+      row.className = 'seg-row';
+      row.id = 'f_'+id;
+      row.dataset.value = defVal; // '' = follow the shape's default
+      options.forEach(opt=>{
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'seg-btn';
+        btn.textContent = opt.label;
+        btn.dataset.val = opt.value;
+        btn.onclick = function(){ row.dataset.value = opt.value; scheduleRender(); };
+        row.appendChild(btn);
+      });
+      wrap.appendChild(row);
+    } else if(fieldType==='swatch'){
       const row = document.createElement('div');
       row.className = 'swatch-row';
       row.id = 'f_'+id;
@@ -613,6 +754,7 @@ function buildForm(){
       ta.value = defVal;
       ta.oninput = scheduleRender;
       row.appendChild(ta);
+      labelRow.appendChild(makeFormatButtons(ta));
       if(speechSupported) row.appendChild(makeMicButton('f_'+id));
       wrap.appendChild(row);
     } else {
@@ -624,6 +766,7 @@ function buildForm(){
       inp.value = defVal;
       inp.oninput = scheduleRender;
       row.appendChild(inp);
+      labelRow.appendChild(makeFormatButtons(inp));
       if(speechSupported) row.appendChild(makeMicButton('f_'+id));
       wrap.appendChild(row);
     }
@@ -785,6 +928,23 @@ function resetBlockPositions(){
   renderSlide();
 }
 
+function markActive(id, value){
+  document.querySelectorAll(`#f_${id} [data-val]`).forEach(b => b.classList.toggle('active', b.dataset.val === value));
+}
+
+// Highlights the logo color actually in use and dims the ones too faint for this background.
+function markLogoSwatches(logoKey, bgKey){
+  markActive('logo', readableLogoKey(logoKey, bgKey));
+  const bg = BG_COLOR_CSS[bgKey] || BG_COLOR_CSS.black;
+  LOGO_SWATCHES.forEach(opt=>{
+    const btn = document.querySelector(`#f_logo [data-val="${opt.value}"]`);
+    if(!btn) return;
+    const faint = contrast(LOGO_ARM_CSS[opt.value], bg) < MIN_LOGO_CONTRAST;
+    btn.classList.toggle('dim', faint);
+    btn.title = faint ? `${opt.label} (too faint on this background)` : opt.label;
+  });
+}
+
 function renderSlide(){
   const type = document.getElementById('layoutSelect').value;
   const el = document.getElementById('slidePreview');
@@ -796,47 +956,60 @@ function renderSlide(){
   const bodyColor = val('bodyColor');
   let html = '';
 
+  const centered = type === 'quote' || type === 'headline' || (type === 'freetext' && placement === 'centered');
+  const align = val('align') || (centered ? 'center' : 'left');
+  const valign = val('valign') || (centered ? 'middle' : 'top');
+  const layout = `align-${align} v-${valign}`;
+  markActive('align', align);
+  markActive('valign', valign);
+  markLogoSwatches(logo, bg);
+
   switch(type){
+    case 'headline':
+      html = buildSlideShell(bg, logo, placement, texture,
+        `<div class="headline" data-block="headline">${fmt(val('headline'))}</div>`,
+        layout + ' headline-only', headlineColor, bodyColor);
+      break;
     case 'freetext':
       html = buildSlideShell(bg, logo, placement, texture,
-        `<div class="free-text" data-block="text">${esc(val('text'))}</div>`,
-        placement === 'centered' ? 'center' : 'left', headlineColor, bodyColor);
+        `<div class="free-text" data-block="text">${fmt(val('text'))}</div>`,
+        layout, headlineColor, bodyColor);
       break;
     case 'body':
       html = buildSlideShell(bg, logo, placement, texture, `
-        <div class="headline" data-block="headline">${esc(val('headline'))}</div>
-        <div class="body-p" data-block="body1">${esc(val('body1'))}</div>
-        <div class="body-p" data-block="body2">${esc(val('body2'))}</div>
-      `, 'left', headlineColor, bodyColor);
+        <div class="headline" data-block="headline">${fmt(val('headline'))}</div>
+        <div class="body-p" data-block="body1">${fmt(val('body1'))}</div>
+        <div class="body-p" data-block="body2">${fmt(val('body2'))}</div>
+      `, layout, headlineColor, bodyColor);
       break;
     case 'list':
       html = buildSlideShell(bg, logo, placement, texture, `
-        <div class="headline" data-block="headline">${esc(val('headline'))}</div>
+        <div class="headline" data-block="headline">${fmt(val('headline'))}</div>
         <div data-block="list">${buildBulletList([val('i1'),val('i2'),val('i3'),val('i4'),val('i5'),val('i6')], val('bulletStyle'))}</div>
-      `, 'left', headlineColor, bodyColor);
+      `, layout, headlineColor, bodyColor);
       break;
     case 'quote':
       html = buildSlideShell(bg, logo, placement, texture, `
-        <div class="quote-text" data-block="quote">${esc(val('quote'))}</div>
-        <div class="attribution" data-block="attribution">${esc(val('attribution'))}</div>
-      `, 'center', headlineColor, bodyColor);
+        <div class="quote-text" data-block="quote">${fmt(val('quote'))}</div>
+        <div class="attribution" data-block="attribution">${fmt(val('attribution'))}</div>
+      `, layout, headlineColor, bodyColor);
       break;
     case 'stat':
       html = buildSlideShell(bg, logo, placement, texture, `
-        <div class="eyebrow" data-block="eyebrow">${esc(val('eyebrow'))}</div>
-        <div class="metric" data-block="metric">${esc(val('metric'))}</div>
-        <div class="metric-label" data-block="metriclabel">${esc(val('metriclabel'))}</div>
-        <div class="context" data-block="context">${esc(val('context'))}</div>
-      `, 'left', headlineColor, bodyColor);
+        <div class="eyebrow" data-block="eyebrow">${fmt(val('eyebrow'))}</div>
+        <div class="metric" data-block="metric">${fmt(val('metric'))}</div>
+        <div class="metric-label" data-block="metriclabel">${fmt(val('metriclabel'))}</div>
+        <div class="context" data-block="context">${fmt(val('context'))}</div>
+      `, layout, headlineColor, bodyColor);
       break;
     case 'split':
       html = buildSlideShell(bg, logo, placement, texture, `
-        <div class="headline" data-block="headline">${esc(val('headline'))}</div>
+        <div class="headline" data-block="headline">${fmt(val('headline'))}</div>
         <div class="split-cols" data-block="cols">
-          <div class="split-col"><div class="split-col-h">${esc(val('col1h'))}</div><p>${esc(val('col1body'))}</p></div>
-          <div class="split-col"><div class="split-col-h">${esc(val('col2h'))}</div><p>${esc(val('col2body'))}</p></div>
+          <div class="split-col"><div class="split-col-h">${fmt(val('col1h'))}</div><p>${fmt(val('col1body'))}</p></div>
+          <div class="split-col"><div class="split-col-h">${fmt(val('col2h'))}</div><p>${fmt(val('col2body'))}</p></div>
         </div>
-      `, 'left', headlineColor, bodyColor);
+      `, layout, headlineColor, bodyColor);
       break;
   }
 
